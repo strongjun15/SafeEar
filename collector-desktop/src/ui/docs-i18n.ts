@@ -122,7 +122,7 @@ ${E.lead('Sound is never uploaded. Only <b>a one-line summary per minute</b> is.
 <h4>Not uploaded</h4>
 <ul class="dlist"><li>The sound itself (recordings, waveforms)</li><li>Your screen</li><li>Second-by-second records</li></ul>
 <h4>Uploaded (when sync is on)</h4>
-<ul class="dlist"><li>When, on which device, and for how many seconds you listened</li><li>Loudness, sharpness, amount per pitch</li><li>Volume, and whether it was earphones or speakers</li><li>Type of content like music or games (app names only if you allow it)</li></ul>
+<ul class="dlist"><li>When, on which device, and for how many seconds you listened</li><li>Loudness, sharpness, amount per pitch</li><li>Volume, and whether it was earphones or speakers</li><li>Type of content like music or games, and the app you listened in</li></ul>
 ${E.ex('Even 3 hours of listening a day is about <b>180 lines</b>. Your records are locked on the server so only you can see them.')}`],
 
   terms: ['Terms of use', `<div class="upd">Effective October 19, 2026 · To be reviewed before public release · The Korean version prevails</div>
@@ -266,7 +266,7 @@ ${J.lead('音は送られません。<b>1分に1行の要約</b>だけが送ら�
 <h4>送られないもの</h4>
 <ul class="dlist"><li>音そのもの（録音、波形）</li><li>画面</li><li>1秒ごとの記録</li></ul>
 <h4>送られるもの（同期がオンのとき）</h4>
-<ul class="dlist"><li>いつ、どのデバイスで、何秒聞いたか</li><li>音の大きさ、とがり、高さごとの量</li><li>音量、イヤホンかスピーカーか</li><li>音楽・ゲームなどの種類（アプリ名は許可したときだけ）</li></ul>
+<ul class="dlist"><li>いつ、どのデバイスで、何秒聞いたか</li><li>音の大きさ、とがり、高さごとの量</li><li>音量、イヤホンかスピーカーか</li><li>音楽・ゲームなどの種類と、聞いていたアプリ名</li></ul>
 ${J.ex('1日3時間聞いても<b>180行</b>ほどです。記録は自分だけが見られるようにサーバーで保護されています。')}`],
 
   terms: ['利用規約', `<div class="upd">施行日 2026年10月19日・公開前に要確認・韓国語版が優先されます</div>
@@ -410,7 +410,7 @@ ${Z.lead('声音不会上传，只上传<b>每分钟一行的摘要</b>。')}
 <h4>不上传的内容</h4>
 <ul class="dlist"><li>声音本身（录音、波形）</li><li>屏幕</li><li>每秒的记录</li></ul>
 <h4>上传的内容（开启同步时）</h4>
-<ul class="dlist"><li>何时、在哪台设备上、听了几秒</li><li>响度、尖锐度、各音高的量</li><li>音量，是耳机还是扬声器</li><li>音乐、游戏等类型（应用名称仅在允许时上传）</li></ul>
+<ul class="dlist"><li>何时、在哪台设备上、听了几秒</li><li>响度、尖锐度、各音高的量</li><li>音量，是耳机还是扬声器</li><li>音乐、游戏等类型，以及收听时使用的应用名称</li></ul>
 ${Z.ex('即使一天听 3 小时也只有约 <b>180 行</b>。服务器对你的记录加了锁，只有你自己能看到。')}`],
 
   terms: ['使用条款', `<div class="upd">生效日期 2026 年 10 月 19 日 · 公开发布前需审核 · 以韩文版为准</div>

@@ -80,7 +80,7 @@ export class SyncService extends EventEmitter {
 
   private toRow(r: StoredRecord, uid: string) {
     const { owner_id: _owner, ...rest } = r;
-    return { ...rest, user_id: uid, app_name: this.settings.value.syncAppNames ? r.app_name : null };
+    return { ...rest, user_id: uid, app_name: r.app_name };
   }
 
   async upload(): Promise<void> {

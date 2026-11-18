@@ -148,7 +148,6 @@ export interface Settings {
   ageBand: AgeBand | null;
   mode: HearingMode | null;
   syncEnabled: boolean;
-  syncAppNames: boolean;
   notify: { warn: boolean; rest: boolean; weekly: boolean };
   autoReduceVolume: boolean;
   launchAtLogin: boolean;

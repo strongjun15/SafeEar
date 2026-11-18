@@ -401,7 +401,6 @@ app.whenReady().then(async () => {
     const allowed: (keyof Settings)[] = [
       'defaultRefSplDb',
       'syncEnabled',
-      'syncAppNames',
       'notify',
       'autoReduceVolume',
       'launchAtLogin',

@@ -12,7 +12,6 @@ export const DEFAULT_SETTINGS: Settings = {
   ageBand: null,
   mode: null,
   syncEnabled: true,
-  syncAppNames: true,
   notify: { warn: true, rest: true, weekly: true },
   autoReduceVolume: false,
   launchAtLogin: true,

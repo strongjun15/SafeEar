@@ -181,6 +181,12 @@
           <button class="btn wide blue" id="pToLogin" style="margin-top:12px" data-i18n="p.toLogin">로그인 · 회원가입</button>
         </div>
 
+        <button class="introcard" id="introRow">
+          <span class="ic-art" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span>
+          <span class="ic-tx"><b data-i18n="p.intro">사용법 다시 보기</b><span class="ic-dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+          <span class="ar" aria-hidden="true">›</span>
+        </button>
+
         <div class="sec" data-i18n="p.me">내 정보</div>
         <div class="card">
           <div class="field" id="pNameField"><label for="pName" data-i18n="p.name">이름</label><input id="pName" maxlength="20" autocomplete="off"></div>
@@ -212,7 +218,6 @@
         <div class="sec" data-i18n="p.sync">동기화</div>
         <div class="card" style="padding-top:4px;padding-bottom:4px">
           <div class="row"><div><div class="n" data-i18n="p.syncOn">기기 간 동기화</div></div><button class="sw" role="switch" data-set="syncEnabled"></button></div>
-          <div class="row"><div><div class="n" data-i18n="p.syncApps">앱 이름도 올리기</div></div><button class="sw" role="switch" data-set="syncAppNames"></button></div>
         </div>
 
         <div class="sec" data-i18n="p.notify">알림</div>
@@ -226,11 +231,6 @@
         <div class="card"><div style="font-size:14px;font-weight:700" data-i18n="p.theme">화면 모드</div>
           <div class="seg2" id="themeSeg"><button data-theme-set="auto" data-i18n="p.tAuto">자동</button><button data-theme-set="light" data-i18n="p.tLight">라이트</button><button data-theme-set="dark" data-i18n="p.tDark">다크</button></div>
           <div class="field" style="margin-top:16px"><label for="pLang" data-i18n="p.lang">언어</label><select id="pLang"></select></div>
-        </div>
-
-        <div class="sec" data-i18n="p.help">도움말</div>
-        <div class="card" style="padding-top:4px;padding-bottom:4px">
-          <button class="row" id="introRow"><div class="n" data-i18n="p.intro">사용법 다시 보기</div><div class="ar">›</div></button>
         </div>
 
         <div class="sec" data-i18n="p.data">내 데이터</div>
