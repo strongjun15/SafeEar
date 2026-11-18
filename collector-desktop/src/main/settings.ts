@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ageBand: null,
   mode: null,
   syncEnabled: true,
-  syncAppNames: false,
+  syncAppNames: true,
   notify: { warn: true, rest: true, weekly: true },
   autoReduceVolume: false,
   launchAtLogin: true,
@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   accent: 'ocean',
   localOnlyChosen: false,
   onboardingDone: false,
+  lang: 'auto',
 };
 
 /** 원자적 쓰기 (쓰다가 꺼져도 파일이 깨지지 않게) */

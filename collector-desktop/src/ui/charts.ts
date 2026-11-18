@@ -1,4 +1,5 @@
 /** 인라인 SVG 차트 (외부 차트 라이브러리 없이 — 계획서 부록 A) */
+import { t, trData } from './i18n';
 import { BAND_LABELS } from '@safeear/core';
 import type { CurvePoint } from '@safeear/core';
 import type { Scenario } from '../shared/types';
@@ -74,7 +75,7 @@ export function barMap(values: number[], w: number, h: number, axis: boolean): s
 /** 오늘의 피로 곡선: 빠른+느린(주황) 위에 느린(파랑) */
 export function curveSvg(pts: CurvePoint[]): string {
   const w = 340, h = 150;
-  if (pts.length < 2) return `<div class="empty">기록이 쌓이면 곡선이 그려져요</div>`;
+  if (pts.length < 2) return `<div class="empty">${t('fat.empty')}</div>`;
   const mx = Math.max(1, ...pts.map((p) => p.fast + p.slow)) * 1.1;
   const X = (i: number) => (i / (pts.length - 1)) * w;
   const Y = (v: number) => h - (v / mx) * (h - 12);
@@ -92,7 +93,7 @@ export function curveSvg(pts: CurvePoint[]): string {
    <path d="${b}" style="fill:var(--blue);fill-opacity:.2;stroke:var(--blue)" stroke-width="2" stroke-linejoin="round"/>
    <circle cx="${w}" cy="${Y(last.fast + last.slow)}" r="4.5" style="fill:var(--amber)"/>
    <line class="grid" x1="0" x2="${w}" y1="${h}" y2="${h}"/>
-   <text class="axl" x="0" y="${h + 16}">8시간 전</text><text class="axl" x="${w / 2}" y="${h + 16}" text-anchor="middle">4시간 전</text><text class="axl" x="${w}" y="${h + 16}" text-anchor="end">지금</text></svg>`;
+   <text class="axl" x="0" y="${h + 16}">${t('fat.h8')}</text><text class="axl" x="${w / 2}" y="${h + 16}" text-anchor="middle">${t('fat.h4')}</text><text class="axl" x="${w}" y="${h + 16}" text-anchor="end">${t('g.now')}</text></svg>`;
 }
 
 /** ISO 1999 주파수별 NIPTS를 로그 주파수로 이어 EQ 게인(−N)으로 */
@@ -134,7 +135,7 @@ export function eqCurvesSvg(curves: { points: Scenario['points']; color: string;
   return s + '</svg>';
 }
 
-const BLOCK_ROWS: [number, number, string][] = [[0, 5, '새벽'], [5, 9, '아침'], [9, 12, '오전'], [12, 17, '오후'], [17, 21, '저녁'], [21, 24, '밤']];
+const BLOCK_ROWS: [number, number, string][] = [[0, 5, 'blk.dawn'], [5, 9, 'blk.morning'], [9, 12, 'blk.am'], [12, 17, 'blk.pm'], [17, 21, 'blk.eve'], [21, 24, 'blk.night']];
 
 /** 한 주 전체: 7일 × 6개 시간대 (오래된 날 → 오늘) */
 export function heatWeekHtml(heat: number[][], cols: { top: string; sub: string }[]): string {
@@ -143,7 +144,7 @@ export function heatWeekHtml(heat: number[][], cols: { top: string; sub: string 
   for (let di = 0; di < 7; di++) for (const [a, b] of BLOCK_ROWS) max = Math.max(max, cell(di, a, b));
   let h = `<div></div>` + cols.map((c, i) => `<div class="hd${i === 6 ? ' today' : ''}"><b>${c.top}</b><span>${c.sub}</span></div>`).join('');
   for (const [a, b, name] of BLOCK_ROWS) {
-    h += `<div class="t">${name}</div>`;
+    h += `<div class="t">${t(name)}</div>`;
     for (let di = 0; di < 7; di++) {
       const v = max > 0 ? cell(di, a, b) / max : 0;
       h += v < 0.03 ? `<div class="c"></div>` : `<div class="c" style="--v:${(0.18 + v * 0.82).toFixed(2)}"></div>`;
@@ -154,7 +155,7 @@ export function heatWeekHtml(heat: number[][], cols: { top: string; sub: string 
 
 /** 요일별: 그날 24시간 막대 (한 주 최댓값 기준이라 다른 날과 비교돼요) */
 export function dayBarsSvg(hours: number[], weekMax: number): string {
-  if (!hours.some((v) => v > 0)) return `<div class="empty">이 날은 이어폰으로 듣지 않았어요</div>`;
+  if (!hours.some((v) => v > 0)) return `<div class="empty">${t('rep.dayEmpty')}</div>`;
   const w = 340, h = 120, bw = w / 24;
   const top = hours.indexOf(Math.max(...hours));
   let s = `<svg viewBox="0 0 ${w} ${h + 20}" width="100%"><line class="grid" x1="0" x2="${w}" y1="${h}" y2="${h}"/>`;
@@ -163,8 +164,8 @@ export function dayBarsSvg(hours: number[], weekMax: number): string {
     const bh = Math.max(3, (v / (weekMax || 1)) * (h - 8));
     s += `<rect x="${(i * bw + 1.5).toFixed(1)}" y="${(h - bh).toFixed(1)}" width="${(bw - 3).toFixed(1)}" height="${bh.toFixed(1)}" rx="3" style="fill:${i === top ? 'var(--hot)' : 'var(--blue)'};opacity:${i === top ? 1 : 0.75}"/>`;
   });
-  [0, 6, 12, 18].forEach((hr) => (s += `<text class="axl" x="${hr * bw + 2}" y="${h + 15}">${hr}시</text>`));
-  s += `<text class="axl" x="${w}" y="${h + 15}" text-anchor="end">24시</text>`;
+  [0, 6, 12, 18].forEach((hr) => (s += `<text class="axl" x="${hr * bw + 2}" y="${h + 15}">${t('rep.hour', { h: hr })}</text>`));
+  s += `<text class="axl" x="${w}" y="${h + 15}" text-anchor="end">${t('rep.hour', { h: 24 })}</text>`;
   return s + '</svg>';
 }
 
@@ -184,7 +185,7 @@ export function mapPreviewSvg(): string {
 }
 
 export function volSvg(trend: { day: string; avg: number }[]): string {
-  if (trend.length < 2) return `<div class="empty">이틀 이상 기록이 쌓이면 보여드려요</div>`;
+  if (trend.length < 2) return `<div class="empty">${t('rep.volEmpty')}</div>`;
   const V = trend.map((t) => t.avg);
   const w = 340, vh = 100;
   const mn = Math.max(0, Math.min(...V) - 5), mx = Math.min(100, Math.max(...V) + 5);
@@ -197,5 +198,5 @@ export function volSvg(trend: { day: string; avg: number }[]): string {
    <path d="${line} L${w},${vh} L0,${vh}Z" fill="url(#vg)"/>
    <path d="${line}" fill="none" style="stroke:var(--hot)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
    <circle cx="${w - 3}" cy="${py(V[V.length - 1])}" r="5" style="fill:var(--hot)"/>
-   <text class="axl" x="0" y="${vh + 17}">${trend[0].day}</text><text class="axl" x="${w}" y="${vh + 17}" text-anchor="end">${trend[trend.length - 1].day} · ${Math.round(V[V.length - 1])}%</text></svg>`;
+   <text class="axl" x="0" y="${vh + 17}">${trData(trend[0].day)}</text><text class="axl" x="${w}" y="${vh + 17}" text-anchor="end">${trData(trend[trend.length - 1].day)} · ${Math.round(V[V.length - 1])}%</text></svg>`;
 }

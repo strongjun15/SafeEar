@@ -1,3 +1,4 @@
+import { t } from './i18n';
 export const $ = <T extends HTMLElement = HTMLElement>(s: string): T => document.querySelector(s) as T;
 export const $$ = <T extends HTMLElement = HTMLElement>(s: string): T[] => [...document.querySelectorAll(s)] as T[];
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -38,14 +39,14 @@ export function notify(o: { type?: keyof typeof TICON; title: string; desc?: str
 
 export function fmtDuration(sec: number): string {
   const m = Math.floor(sec / 60);
-  if (m < 60) return `${m}<small>분</small>`;
-  return `${Math.floor(m / 60)}<small>시간</small> ${m % 60}<small>분</small>`;
+  if (m < 60) return `${m}<small>${t('u.min')}</small>`;
+  return `${Math.floor(m / 60)}<small>${t('u.hour')}</small> ${m % 60}<small>${t('u.min')}</small>`;
 }
 
 export function fmtAgo(ms: number | null): string {
-  if (!ms) return '아직 안 함';
+  if (!ms) return t('ago.never');
   const s = Math.round((Date.now() - ms) / 1000);
-  if (s < 60) return '방금';
-  if (s < 3600) return `${Math.floor(s / 60)}분 전`;
-  return `${Math.floor(s / 3600)}시간 전`;
+  if (s < 60) return t('ago.now');
+  if (s < 3600) return t('ago.min', { n: Math.floor(s / 60) });
+  return t('ago.hour', { n: Math.floor(s / 3600) });
 }

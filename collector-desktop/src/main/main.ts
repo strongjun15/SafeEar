@@ -399,7 +399,6 @@ app.whenReady().then(async () => {
   });
   handle('api:setSettings', async (p: Partial<Settings>) => {
     const allowed: (keyof Settings)[] = [
-      'loopbackIncludesVolume',
       'defaultRefSplDb',
       'syncEnabled',
       'syncAppNames',
@@ -409,6 +408,7 @@ app.whenReady().then(async () => {
       'theme',
       'accent',
       'onboardingDone',
+      'lang',
     ];
     const patch: Partial<Settings> = {};
     for (const k of allowed) if (k in p) (patch as Record<string, unknown>)[k] = p[k];

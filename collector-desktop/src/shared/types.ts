@@ -141,6 +141,7 @@ export interface OutputSetting {
 
 export interface Settings {
   paused: boolean;
+  /** 화면에서 없앤 옛 설정. 값은 쓰지 않는다 (main/meter.ts의 CAPTURE_INCLUDES_VOLUME) */
   loopbackIncludesVolume: boolean;
   defaultRefSplDb: number;
   outputs: Record<string, OutputSetting>;
@@ -156,6 +157,8 @@ export interface Settings {
   localOnlyChosen: boolean;
   /** 사용법 소개를 끝까지 봤거나 건너뜀 (이 기기 기준) */
   onboardingDone: boolean;
+  /** 화면 언어. auto = 시스템 언어 */
+  lang: 'auto' | 'ko' | 'en' | 'ja' | 'zh';
 }
 
 export interface AppState {

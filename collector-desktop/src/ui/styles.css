@@ -646,3 +646,18 @@ button.row:has(.danger){justify-content:center}
 .applogo{position:relative;width:68px;height:68px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center}
 .applogo::before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--ring-grad);-webkit-mask:radial-gradient(closest-side,transparent 70%,#000 72%);mask:radial-gradient(closest-side,transparent 70%,#000 72%)}
 .applogo svg{stroke:var(--ink)}
+
+/* 언어별 글꼴 · 줄바꿈 (i18n.ts가 html[lang]을 바꾼다) */
+:root:lang(ja){
+  --f-display:"Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif;
+  --f-ui:"Noto Sans JP",-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+}
+:root:lang(zh-Hans){
+  --f-display:"Noto Serif SC","Songti SC","SimSun",serif;
+  --f-ui:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+:root:lang(ja) body,:root:lang(zh-Hans) body{word-break:normal;line-break:strict}
+:root:lang(en) body{word-break:normal;overflow-wrap:break-word}
+/* 설정 줄: 왼쪽 이름이 찌그러지지 않게, 오른쪽 값은 줄바꿈 */
+.row > .n{flex:0 0 auto}
+.row > .v{min-width:0;text-align:right;white-space:normal}

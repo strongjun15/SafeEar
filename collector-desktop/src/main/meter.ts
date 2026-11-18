@@ -21,6 +21,13 @@ import type { EngineStatus, LiveState } from '../shared/types';
 import type { SettingsStore } from './settings';
 import { outputTypeFromFormFactor, type VolumeHelper } from './volume';
 
+/**
+ * 캡처한 소리에 시스템 볼륨이 이미 들어 있는지.
+ * 맥은 false로 실기기에서 정상 확인. 윈도우는 아직 실기기 테스트 전이라 같은 값으로 둔다.
+ * 테스트에서 크기가 이상하게 나오면 이 값을 바꾼다 (사용자에게 묻는 토글로 만들지 않는다).
+ */
+const CAPTURE_INCLUDES_VOLUME = false;
+
 /** 이 값보다 작은 추정 SPL은 사실상 들리지 않는 소리로 보고 청취 시간에서 뺀다 */
 const AUDIBLE_FLOOR_DBA = 25;
 
@@ -125,7 +132,7 @@ export class Meter extends EventEmitter {
       f.msA,
       { volumeDb: vol.available && vol.db != null ? vol.db : 0, muted: vol.muted },
       cal,
-      s.loopbackIncludesVolume,
+      CAPTURE_INCLUDES_VOLUME,
     );
     const beta = this.kurt.push(t, f.moments, f.msZ);
     const w = kurtosisWeight(beta);

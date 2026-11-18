@@ -3,11 +3,12 @@ import { BAND_NOMINAL_HZ, niptsCurve, pa2FromDb, type AgeBand, type HearingMode,
 import type { AppState, Result, SafeEarApi, Scenario, Settings, WaveChunk } from '../shared/types';
 import { AudioLab } from './audio-lab';
 import { barMap, bandColor, curveSvg, dayBarsSvg, eqCurvesSvg, heatWeekHtml, mapPreviewSvg, ring, setArc, volSvg } from './charts';
-import { DOCS } from './docs';
+import { getDoc } from './docs';
 import { $, $$, esc, fmtDuration, notify } from './dom';
 import { createIntro, type IntroLast } from './intro';
 import type { RingMorphHooks } from './morph';
 import { createSplash } from './splash';
+import { dowLong, dowShort, lang, LANGS, setLang, t, trData, type LangSetting } from './i18n';
 
 declare global {
   interface Window {
@@ -17,9 +18,20 @@ declare global {
 const api = window.safeear;
 const IS_MAC = api.platform === 'darwin';
 document.documentElement.dataset.os = IS_MAC ? 'mac' : 'win';
-if (IS_MAC) {
-  $('#appTitle').textContent = 'SafeEar for Mac';
-  $('#loginLbl').textContent = '로그인 시 자동 실행';
+/** 언어가 바뀔 때 다시 써야 하는 글자 (data-i18n으로 못 하는 것) */
+function relabel() {
+  $('#appTitle').textContent = IS_MAC ? 'SafeEar for Mac' : 'SafeEar for Windows';
+  $('#loginLbl').textContent = t(IS_MAC ? 'p.loginMac' : 'p.loginWin');
+  btns().forEach((b) => {
+    const l = t('tab.' + b.dataset.tab);
+    b.setAttribute('aria-label', l);
+    b.querySelector('span')!.textContent = l;
+  });
+  const sel = $('#pLang') as HTMLSelectElement;
+  sel.innerHTML = `<option value="auto">${t('p.langAuto')}</option>` + LANGS.map((x) => `<option value="${x.id}">${x.name}</option>`).join('');
+  sel.value = S?.settings.lang ?? 'auto';
+  if (!lab.playing) $('#play').textContent = t('fut.play');
+  if (!T.run && T.left === T.total) $('#tbtn').textContent = t('rec.start');
 }
 
 let S: AppState | null = null;
@@ -39,7 +51,7 @@ const ICON: Record<string, string> = {
   future: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
   report: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 15l3-3 2 2 3-4"/>',
 };
-const TABS: [string, string][] = [['map', '음역'], ['recover', '회복'], ['home', '오늘'], ['future', '10년 뒤'], ['report', '리포트']];
+const TABS: [string, string][] = [['map', t('tab.map')], ['recover', t('tab.recover')], ['home', t('tab.home')], ['future', t('tab.future')], ['report', t('tab.report')]];
 const track = $('#track'), lens = $('#lens');
 TABS.forEach(([id, l], i) => {
   const b = document.createElement('button');
@@ -176,7 +188,7 @@ document.addEventListener('click', (e) => {
 });
 
 function openDoc(k: string) {
-  const d = DOCS[k];
+  const d = getDoc(k, lang());
   if (!d) return;
   $('#docTitle').textContent = d[0];
   $('#docBody').innerHTML = d[1];
@@ -186,56 +198,55 @@ function openDoc(k: string) {
 $('#docBack').onclick = () => ($('#doc').hidden = true);
 
 /* ---------------- 오늘 ---------------- */
-ring($('#homeRing'), `<div class="big"><span id="homePct">0</span><small>%</small></div>`, '일주일 권장량 중');
+ring($('#homeRing'), `<div class="big"><span id="homePct">0</span><small>%</small></div>`, `<span data-i18n="ring.lbl">${t('ring.lbl')}</span>`);
 ring($('#timerRing'), `<div class="big" id="clock" style="font-size:clamp(44px,13vw,54px)">30:00</div>`, `<span id="timerLbl"></span>`, 'rest');
 
-const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 /** 이 속도로 들으면 언제 100%가 되는지 — 친근한 말로 */
 function projectionText(s: AppState): [string, string] {
   const p = s.gauge.projection;
   const nowMin = Math.floor(Date.now() / 60000);
-  if (s.gauge.safeEarPct >= 100 || (p.minute !== null && p.minute <= nowMin)) return ['다 찼어요', '쉬면 다시 내려가요'];
-  if (p.basisDays === 0) return ['살펴보는 중', '하루쯤 지나면 알려 드려요'];
-  if (p.minute === null) return ['3일 넘게 여유', '이 속도라면'];
+  if (s.gauge.safeEarPct >= 100 || (p.minute !== null && p.minute <= nowMin)) return [t('proj.full'), t('proj.fullSub')];
+  if (p.basisDays === 0) return [t('proj.learning'), t('proj.learningSub')];
+  if (p.minute === null) return [t('proj.far'), t('proj.lbl')];
   const d = new Date(p.minute * 60000);
   const today = new Date();
   const tomorrow = new Date(today.getTime() + 86400000);
-  const day = d.toDateString() === today.toDateString() ? '오늘' : d.toDateString() === tomorrow.toDateString() ? '내일' : `${DOW[d.getDay()]}요일`;
+  const day = d.toDateString() === today.toDateString() ? t('day.today') : d.toDateString() === tomorrow.toDateString() ? t('day.tomorrow') : dowLong(d.getDay());
   const h = d.getHours();
-  const part = h < 5 ? '새벽' : h < 12 ? '오전' : h < 18 ? '오후' : '밤';
-  return [`${day} ${part}`, '이 속도면 다 차요'];
+  const part = t(h < 5 ? 'part.dawn' : h < 12 ? 'part.am' : h < 18 ? 'part.pm' : 'part.night');
+  return [t('proj.when', { day, part }), t('proj.whenSub')];
 }
 
 /** 남은 양을 '지금 크기로 몇 시간 더'로 바꾼다 */
 function remainingText(s: AppState): [string, string] {
   const g = s.gauge, L = s.live;
   const left = g.allowancePa2h * Math.max(0, 1 - g.safeEarPct / 100);
-  if (left <= 0) return ['0분', '오늘은 쉬어 가요'];
+  if (left <= 0) return [t('rem.zero'), t('rem.restToday')];
   const live = L.counting && L.splA != null;
   const level = live ? L.splA! : g.recentLaeq ?? 75;
   const w = live ? L.kurtWeight : g.kurtWeightAvg || 1;
   const hours = left / (pa2FromDb(level) * w);
-  const tx = hours >= 24 ? '하루 넘게' : hours >= 1 ? `약 ${Math.floor(hours)}시간${hours < 10 && hours % 1 >= 0.5 ? ' 반' : ''}` : `약 ${Math.max(1, Math.round(hours * 60))}분`;
-  return [tx, live ? '지금 크기로 남은 시간' : '평소 크기로 남은 시간'];
+  const tx = hours >= 24 ? t('rem.overDay') : hours >= 1 ? t(hours < 10 && hours % 1 >= 0.5 ? 'rem.hoursHalf' : 'rem.hours', { h: Math.floor(hours) }) : t('rem.mins', { m: Math.max(1, Math.round(hours * 60)) });
+  return [tx, t(live ? 'rem.live' : 'rem.usual')];
 }
 
-const betaWord = (b: number) => (b < 4 ? '부드러움' : b < 8 ? '보통' : '뾰족함');
+const betaWord = (b: number) => t(b < 4 ? 'beta.soft' : b < 8 ? 'beta.mid' : 'beta.sharp');
 
-const OUT_LABEL: Record<OutputType, string> = { headphones: '이어폰', speaker: '스피커 · 제외', unknown: '미확인' };
+const outLabel = (o: OutputType) => t(o === 'headphones' ? 'out.hp' : o === 'speaker' ? 'out.sp' : 'out.unknown');
 
 /** 귀 상태 4단계 — 포인트 색과 헤드라인 낱말 (DESIGN.md 2-4) */
-const STATES: { max: number; key: string; word: string }[] = [
-  { max: 50, key: 'calm', word: '여유로워요' },
-  { max: 80, key: 'tired', word: '조금 지쳤어요' },
-  { max: 100, key: 'warn', word: '많이 지쳤어요' },
-  { max: Infinity, key: 'over', word: '쉬어야 해요' },
+const STATES: { max: number; key: string }[] = [
+  { max: 50, key: 'calm' },
+  { max: 80, key: 'tired' },
+  { max: 100, key: 'warn' },
+  { max: Infinity, key: 'over' },
 ];
 function applyState(pct: number) {
   const st = STATES.find((x) => pct < x.max)!;
   if (document.documentElement.dataset.state !== st.key) document.documentElement.dataset.state = st.key;
-  const t = $('#homeTitle');
-  const html = `이번 주 귀는<br><em>${st.word}</em>`;
-  if (t.innerHTML !== html) t.innerHTML = html;
+  const el = $('#homeTitle');
+  const html = t('home.title', { w: t('st.' + st.key) });
+  if (el.innerHTML !== html) el.innerHTML = html;
 }
 
 function renderHome(s: AppState) {
@@ -255,44 +266,44 @@ function renderHome(s: AppState) {
   const badge = $('#badge');
   const st = L.paused ? 'paused' : L.capture.status;
   const TX: Record<string, string> = {
-    running: L.demoPaused ? '분석 잠시 멈춤' : L.counting ? '측정 중' : '소리 기다리는 중',
-    starting: '측정 준비 중',
-    paused: '측정 일시정지',
-    stopped: '측정 멈춤',
-    error: '다시 연결 중',
-    unsupported: '이 컴퓨터에서는 측정할 수 없어요',
+    running: t(L.demoPaused ? 'b.demo' : L.counting ? 'b.live' : 'b.wait'),
+    starting: t('b.starting'),
+    paused: t('b.paused'),
+    stopped: t('b.stopped'),
+    error: t('b.error'),
+    unsupported: t('b.unsupported'),
   };
   $('#badgeTx').textContent = TX[st] ?? st;
   badge.className = 'badge ' + (st === 'running' ? 'b-live' : st === 'error' || st === 'unsupported' ? 'b-err' : 'b-off');
   badge.title = L.capture.message ?? '';
 
-  $('#liveSpl').textContent = L.splA != null ? `${Math.round(L.splA)} dB` : '조용함';
+  $('#liveSpl').textContent = L.splA != null ? `${Math.round(L.splA)} dB` : t('now.quiet');
   const v = L.volume;
-  $('#liveVol').textContent = !v.available ? '읽지 못함' : v.muted ? '음소거' : v.scalar != null ? `${Math.round(v.scalar * 100)}%` : '–';
+  $('#liveVol').textContent = !v.available ? t('vol.na') : v.muted ? t('vol.muted') : v.scalar != null ? `${Math.round(v.scalar * 100)}%` : '–';
   $('#liveApp').textContent = L.app ?? '–';
   $('#liveApp').title = L.app ?? '';
   const pill = $('#outPill');
-  pill.textContent = OUT_LABEL[L.output.type] + (L.output.source === 'user' ? ' (직접 설정)' : '');
+  pill.textContent = outLabel(L.output.type) + (L.output.source === 'user' ? t('out.user') : '');
   pill.className = 'pill' + (L.output.type === 'headphones' ? '' : ' off');
-  $('#outName').textContent = L.output.name ?? '출력 장치 확인 중';
+  $('#outName').textContent = L.output.name ?? t('out.checking');
 
-  const hintKey = [L.output.id, L.output.type, L.output.source, v.available, L.capture.status, s.settings.paused];
+  const hintKey = [L.output.id, L.output.type, L.output.source, v.available, L.capture.status, s.settings.paused, lang()];
   if (changed('liveHint', hintKey)) {
     let h = '';
     if (L.capture.status === 'error' && L.capture.message) {
-      h = `<div class="hintbox"><p>소리를 받지 못하고 있어요</p></div>`;
+      h = `<div class="hintbox"><p>${t('hint.noSound')}</p></div>`;
     } else if (L.output.id && L.output.type === 'speaker' && L.output.source === 'auto') {
-      h = `<div class="hintbox"><p>스피커로 인식돼 계산에서 빠져 있어요</p><button class="btn sm" id="markHp">이어폰이에요</button></div>`;
+      h = `<div class="hintbox"><p>${t('hint.speaker')}</p><button class="btn sm" id="markHp">${t('hint.isHp')}</button></div>`;
     } else if (!v.available && L.capture.status === 'running') {
-      h = `<div class="hintbox soft"><p>볼륨을 읽지 못해 100%로 계산 중</p></div>`;
+      h = `<div class="hintbox soft"><p>${t('hint.noVol')}</p></div>`;
     } else if (L.output.type === 'unknown' && L.output.id) {
-      h = `<div class="hintbox soft"><p>이어폰으로 보고 계산 중</p><button class="btn sm ghost" id="markSp">스피커예요</button></div>`;
+      h = `<div class="hintbox soft"><p>${t('hint.asHp')}</p><button class="btn sm ghost" id="markSp">${t('hint.isSp')}</button></div>`;
     }
     $('#liveHint').innerHTML = h;
     const mk = (sel: string, type: OutputType) => {
       const b = document.querySelector<HTMLElement>(sel);
       if (b && L.output.id) b.onclick = async () => {
-        await call(api.setOutput(L.output.id!, { type }), type === 'headphones' ? '이어폰으로 바꿨어요' : '스피커로 바꿨어요');
+        await call(api.setOutput(L.output.id!, { type }), t(type === 'headphones' ? 'toast.setHp' : 'toast.setSp'));
       };
     };
     mk('#markHp', 'headphones');
@@ -307,30 +318,30 @@ function renderHome(s: AppState) {
   ticks[0].style.left = ax(80);
   ticks[1].style.left = ax(100);
   $('#gaugeTx').innerHTML = pct >= 100
-    ? `한도를 넘었어요. <b>오늘은 쉬어 가요</b>`
+    ? t('g.over')
     : pct >= 80
-      ? `주의 구간이에요. 한도까지 <b>${Math.ceil(100 - pct)}%p</b>`
-      : `주의선까지 <b>${Math.ceil(80 - pct)}%p</b> 남았어요`;
+      ? t('g.zone', { n: Math.ceil(100 - pct) })
+      : t('g.left', { n: Math.ceil(80 - pct) });
 
   $('#stToday').innerHTML = fmtDuration(g.todayListenSec);
   $('#stTodayPct').innerHTML = `${Math.round(g.todayPct)}<small>%</small>`;
-  $('#stBeta').innerHTML = L.beta != null ? `${betaWord(L.beta)}<small>×${L.kurtWeight.toFixed(1)}</small>` : '–';
-  $('#stMode').innerHTML = g.mode === 2 ? `청소년<small>75 dB</small>` : `성인<small>80 dB</small>`;
+  $('#stBeta').textContent = L.beta != null ? betaWord(L.beta) : '–';
+  $('#stMode').textContent = t(g.mode === 2 ? 'mode.teen' : 'mode.adult');
 
-  if (changed('dev', [g.devices, s.session.signedIn, s.sync])) {
+  if (changed('dev', [g.devices, s.session.signedIn, s.sync, lang()])) {
     const box = $('#devShare');
-    if (!g.devices.length) box.innerHTML = `<div class="empty">기록 없음</div>`;
-    else box.innerHTML = g.devices.map((d) => `<div class="r"><div><div>${esc(d.name)}</div><div class="t"><i style="width:${d.pct.toFixed(1)}%;${d.isThis ? '' : 'background:var(--teal)'}"></i></div></div><div class="p">${Math.round(d.pct)}%</div></div>`).join('');
+    if (!g.devices.length) box.innerHTML = `<div class="empty">${t('dev.empty')}</div>`;
+    else box.innerHTML = g.devices.map((d) => `<div class="r"><div><div>${esc(trData(d.name))}</div><div class="t"><i style="width:${d.pct.toFixed(1)}%;${d.isThis ? '' : 'background:var(--teal)'}"></i></div></div><div class="p">${Math.round(d.pct)}%</div></div>`).join('');
     // 평소엔 아무것도 안 보이고, 할 일이 있을 때만 버튼이나 경고 한 줄
     const sl = $('#syncLine');
-    if (!s.session.signedIn) sl.innerHTML = `<button class="btn ghost wide sm" id="syncLogin" style="margin-top:12px">다른 기기와 합치기</button>`;
-    else if (s.sync.error) sl.innerHTML = `<div class="hintbox"><p>동기화 오류</p></div>`;
+    if (!s.session.signedIn) sl.innerHTML = `<button class="btn ghost wide sm" id="syncLogin" style="margin-top:12px">${t('dev.join')}</button>`;
+    else if (s.sync.error) sl.innerHTML = `<div class="hintbox"><p>${t('dev.syncErr')}</p></div>`;
     else sl.innerHTML = '';
     const sb = document.querySelector<HTMLElement>('#syncLogin');
     if (sb) sb.onclick = () => showAuth('login', true);
   }
 
-  if (changed('curve', g.curve)) $('#curve').innerHTML = curveSvg(g.curve);
+  if (changed('curve', [g.curve, lang()])) $('#curve').innerHTML = curveSvg(g.curve);
   if (changed('mini', g.bands)) {
     $('#miniMap').innerHTML = barMap(g.bands, 320, 64, false);
   }
@@ -339,18 +350,18 @@ function renderHome(s: AppState) {
 /* ---------------- 음역별 부담 ---------------- */
 function renderMap(s: AppState) {
   const g = s.gauge;
-  if (!changed('map', [g.bands, g.bandCoverage])) return;
+  if (!changed('map', [g.bands, g.bandCoverage, lang()])) return;
   $('#bigMap').innerHTML = barMap(g.bands, 340, 190, true);
   const max = Math.max(...g.bands);
   const avg = (a: number, b: number) => g.bands.slice(a, b + 1).reduce((x, y) => x + y, 0) / (b - a + 1) / (max || 1);
   const top = g.bands.indexOf(max);
   const hz = BAND_NOMINAL_HZ[top];
-  const ex = hz < 300 ? '베이스·드럼' : hz < 1000 ? '목소리·기타' : hz < 3000 ? '말소리·멜로디' : hz < 6500 ? '자음·심벌즈' : '하이햇·쇳소리';
+  const ex = t(hz < 300 ? 'ex.bass' : hz < 1000 ? 'ex.voice' : hz < 3000 ? 'ex.melody' : hz < 6500 ? 'ex.cymbal' : 'ex.hihat');
   $('#bandTop').innerHTML = max > 0
-    ? `가장 많이 들은 높이 <b>${hz >= 1000 ? +(hz / 1000).toFixed(2) + ' kHz' : hz + ' Hz'}</b><span>${ex} 높이예요</span>`
+    ? t('map.top', { f: hz >= 1000 ? +(hz / 1000).toFixed(2) + ' kHz' : hz + ' Hz', ex })
     : '';
-  $('#meter').innerHTML = ([['저음', '125~500 Hz', avg(0, 6)], ['중음', '630~2.5k', avg(7, 13)], ['고음', '3~8 kHz', avg(14, 18)]] as const)
-    .map(([n, r, v]) => `<div class="r"><div><b>${n}</b><br><em>${r}</em></div><div class="track"><div class="fill" style="width:${(v * 100).toFixed(1)}%;background:${bandColor(v)}"></div></div><div class="p">${Math.round(v * 100)}</div></div>`)
+  $('#meter').innerHTML = ([[t('map.low'), avg(0, 6)], [t('map.mid'), avg(7, 13)], [t('map.high'), avg(14, 18)]] as const)
+    .map(([n, v]) => `<div class="r"><div><b>${n}</b></div><div class="track"><div class="fill" style="width:${(v * 100).toFixed(1)}%;background:${bandColor(v)}"></div></div><div class="p">${Math.round(v * 100)}</div></div>`)
     .join('');
 }
 
@@ -369,9 +380,9 @@ function paintTimer() {
   $('#clock').textContent = fmt(T.left);
   setArc($('#timerRing'), (T.total - T.left) / T.total);
   const now = S?.gauge.safeEarPct ?? 0;
-  $('#timerLbl').textContent = T.run || (T.left < T.total && T.left > 0)
-    ? `지금 ${Math.round(now)}%`
-    : T.left === 0 ? `지금 ${Math.round(now)}%` : `${T.minutes}분 쉬면 ${pctTx(now, restPct(T.minutes))}`;
+  $('#timerLbl').textContent = T.run || T.left < T.total
+    ? t('rec.now', { p: Math.round(now) })
+    : t('rec.if', { m: T.minutes, tx: pctTx(now, restPct(T.minutes)) });
 }
 function renderMins() {
   const box = $('#mins');
@@ -381,8 +392,8 @@ function renderMins() {
     const b = document.createElement('button');
     b.disabled = T.run;
     b.className = r.min === T.minutes ? 'on' : '';
-    const label = r.min >= 60 ? `${r.min / 60}시간` : `${r.min}분`;
-    b.innerHTML = `<span class="m">${label}</span><span class="d">−${Math.max(0, now - r.pct).toFixed(1)}%p</span><span class="t">${r.pct.toFixed(now - r.pct < 2 ? 1 : 0)}%로</span>`;
+    const label = r.min >= 60 ? t('u.hourN', { n: r.min / 60 }) : t('u.minN', { n: r.min });
+    b.innerHTML = `<span class="m">${label}</span><span class="t">${t('rec.to', { p: r.pct.toFixed(now - r.pct < 2 ? 1 : 0) })}</span>`;
     b.onclick = () => {
       if (T.run) return;
       T.minutes = r.min;
@@ -395,34 +406,34 @@ function renderMins() {
 }
 $('#tbtn').onclick = () => {
   const btn = $('#tbtn');
-  if (T.left === 0) { T.left = T.total; paintTimer(); btn.textContent = '시작'; renderMins(); return; }
-  if (T.run) { T.run = false; clearInterval(T.h); btn.textContent = '계속'; renderMins(); return; }
+  if (T.left === 0) { T.left = T.total; paintTimer(); btn.textContent = t('rec.start'); renderMins(); return; }
+  if (T.run) { T.run = false; clearInterval(T.h); btn.textContent = t('rec.resume'); renderMins(); return; }
   if (T.left === T.total) {
     T.from = S?.gauge.safeEarPct ?? 0;
     T.warned = false;
-    notify({ type: 'rest', title: `${T.minutes}분 쉬면 ${pctTx(T.from, restPct(T.minutes))}` });
+    notify({ type: 'rest', title: t('rec.if', { m: T.minutes, tx: pctTx(T.from, restPct(T.minutes)) }) });
   }
   T.run = true;
-  btn.textContent = '일시정지';
+  btn.textContent = t('rec.pause');
   renderMins();
   T.h = setInterval(() => {
     T.left--;
     paintTimer();
     if (S?.live.counting && !T.warned) {
       T.warned = true;
-      notify({ type: 'warn', title: '쉬는 중인데 소리가 들려요' });
+      notify({ type: 'warn', title: t('rec.heard') });
     }
     if (T.left <= 0) {
       clearInterval(T.h);
       T.run = false;
-      btn.textContent = '다시 하기';
+      btn.textContent = t('rec.again');
       renderMins();
-      notify({ type: 'ok', title: `잘 쉬었어요. 지금 ${Math.round(S?.gauge.safeEarPct ?? 0)}%예요` });
+      notify({ type: 'ok', title: t('rec.done', { p: Math.round(S?.gauge.safeEarPct ?? 0) }) });
     }
   }, 1000);
 };
 function renderRecover(s: AppState) {
-  if (changed('rest', [s.gauge.rest.map((r) => Math.round(r.pct * 10)), Math.round(s.gauge.safeEarPct * 10), T.run])) renderMins();
+  if (changed('rest', [s.gauge.rest.map((r) => Math.round(r.pct * 10)), Math.round(s.gauge.safeEarPct * 10), T.run, lang()])) renderMins();
   paintTimer();
 }
 
@@ -431,7 +442,7 @@ const lab = new AudioLab();
 lab.onChange = (playing) => {
   void api.setDemoPlaying(playing);
   const p = $('#play');
-  p.textContent = playing ? '■  정지' : '▶  재생';
+  p.textContent = t(playing ? 'fut.stop' : 'fut.play');
   p.classList.toggle('ghost', playing);
 };
 /** 문장 속 숫자: "[10년] 뒤, 평소보다 [3 dB] 크게 들었을 때" — 숫자를 누르면 바로 아래에서 고른다 */
@@ -444,27 +455,27 @@ const rerenderFuture = () => {
   lastSig.future = '';
   if (S) renderFuture(S);
 };
-const volChip = (d: number) => (d === 0 ? '평소 크기' : `${Math.abs(d)} dB ${d > 0 ? '크게' : '작게'}`);
+const volChip = (d: number) => (d === 0 ? t('fut.usualVol') : t(d > 0 ? 'fut.louder' : 'fut.quieter', { n: Math.abs(d) }));
 const energyTx = (d: number) => {
-  if (d === 0) return '평소 듣던 크기 그대로예요';
+  if (d === 0) return t('fut.same');
   const k = Math.pow(10, d / 10);
-  return d > 0 ? `귀가 받는 소리 에너지가 ${k >= 10 ? Math.round(k) : k.toFixed(1)}배예요` : `귀가 받는 소리 에너지가 ${Math.round(k * 100)}%로 줄어요`;
+  return d > 0 ? t('fut.more', { k: k >= 10 ? Math.round(k) : k.toFixed(1) }) : t('fut.less', { p: Math.round(k * 100) });
 };
 function sentenceHtml(): string {
-  const y = `<button class="numpill${picking === 'years' ? ' on' : ''}" data-pick="years" aria-expanded="${picking === 'years'}">${futYears}년</button>`;
-  const v = `<button class="numpill${picking === 'vol' ? ' on' : ''}" data-pick="vol" aria-expanded="${picking === 'vol'}">${futVol === 0 ? '평소 크기' : `${Math.abs(futVol)} dB`}</button>`;
-  return futVol === 0 ? `${y} 뒤,<br>${v}로 들었을 때` : `${y} 뒤,<br>평소보다 ${v} ${futVol > 0 ? '크게' : '작게'} 들었을 때`;
+  const y = `<button class="numpill${picking === 'years' ? ' on' : ''}" data-pick="years" aria-expanded="${picking === 'years'}">${t('fut.years', { n: futYears })}</button>`;
+  const v = `<button class="numpill${picking === 'vol' ? ' on' : ''}" data-pick="vol" aria-expanded="${picking === 'vol'}">${futVol === 0 ? t('fut.usualVol') : `${Math.abs(futVol)} dB`}</button>`;
+  return t(futVol === 0 ? 'fut.s0' : futVol > 0 ? 'fut.sUp' : 'fut.sDown', { y, v });
 }
 function pickerHtml(): string {
   if (picking === 'years') {
-    return `<div class="pk-step"><button class="pk-btn" data-step="-1" aria-label="1년 줄이기"${futYears <= 1 ? ' disabled' : ''}>−</button>
-      <b>${futYears}년 뒤</b><button class="pk-btn" data-step="1" aria-label="1년 늘리기"${futYears >= 30 ? ' disabled' : ''}>+</button></div>
-      <div class="pk-chips">${YEAR_PRESETS.map((y) => `<button class="pk-chip${y === futYears ? ' on' : ''}" data-val="${y}">${y}년</button>`).join('')}</div>`;
+    return `<div class="pk-step"><button class="pk-btn" data-step="-1" aria-label="${t('fut.yMinus')}"${futYears <= 1 ? ' disabled' : ''}>−</button>
+      <b>${t('fut.yearsAfter', { n: futYears })}</b><button class="pk-btn" data-step="1" aria-label="${t('fut.yPlus')}"${futYears >= 30 ? ' disabled' : ''}>+</button></div>
+      <div class="pk-chips">${YEAR_PRESETS.map((y) => `<button class="pk-chip${y === futYears ? ' on' : ''}" data-val="${y}">${t('fut.years', { n: y })}</button>`).join('')}</div>`;
   }
   if (picking === 'vol') {
-    return `<div class="pk-step"><button class="pk-btn" data-step="-1" aria-label="1 dB 작게"${futVol <= -10 ? ' disabled' : ''}>−</button>
-      <b>${volChip(futVol)}</b><button class="pk-btn" data-step="1" aria-label="1 dB 크게"${futVol >= 10 ? ' disabled' : ''}>+</button></div>
-      <div class="pk-chips">${VOL_PRESETS.map((d) => `<button class="pk-chip${d === futVol ? ' on' : ''}" data-val="${d}">${d === 0 ? '평소' : `${d > 0 ? '+' : '−'}${Math.abs(d)} dB`}</button>`).join('')}</div>
+    return `<div class="pk-step"><button class="pk-btn" data-step="-1" aria-label="${t('fut.vMinus')}"${futVol <= -10 ? ' disabled' : ''}>−</button>
+      <b>${volChip(futVol)}</b><button class="pk-btn" data-step="1" aria-label="${t('fut.vPlus')}"${futVol >= 10 ? ' disabled' : ''}>+</button></div>
+      <div class="pk-chips">${VOL_PRESETS.map((d) => `<button class="pk-chip${d === futVol ? ' on' : ''}" data-val="${d}">${d === 0 ? t('fut.usual') : `${d > 0 ? '+' : '−'}${Math.abs(d)} dB`}</button>`).join('')}</div>
       <p class="pk-tx">${energyTx(futVol)}</p>`;
   }
   return '';
@@ -506,22 +517,22 @@ $('#play').onclick = () => lab.toggle();
   if (!f) return;
   try {
     await lab.loadFile(f);
-    notify({ title: `「${f.name}」로 들어요` });
+    notify({ title: t('fut.playing', { f: f.name }) });
   } catch {
-    notify({ type: 'warn', title: '이 파일은 재생할 수 없어요' });
+    notify({ type: 'warn', title: t('fut.badFile') });
   }
 };
 const freqLabel = (f: number) => (f >= 1000 ? `${f / 1000}k` : String(f));
 function renderFuture(s: AppState) {
   const lex = s.gauge.iso.lex8h;
-  if (!changed('future', [lex == null ? null : Math.round(lex * 10), futYears, futVol, picking])) return;
+  if (!changed('future', [lex == null ? null : Math.round(lex * 10), futYears, futVol, picking, lang()])) return;
   $('#futSentence').innerHTML = sentenceHtml();
   const pk = $('#picker');
   pk.innerHTML = pickerHtml();
   pk.hidden = !picking;
   if (lex == null) {
     lab.setScenario(null);
-    $('#eq').innerHTML = `<div class="empty">이어폰으로 들은 기록이 생기면 계산해요</div>`;
+    $('#eq').innerHTML = `<div class="empty">${t('fut.empty')}</div>`;
     $('#eqnote').textContent = '';
     $('#isoHint').textContent = '';
     $('#isoTbl').innerHTML = '';
@@ -536,32 +547,32 @@ function renderFuture(s: AppState) {
     { points: cur, color: futVol < 0 ? 'var(--teal)' : 'var(--hot)', width: 3 },
   ]);
   const k4 = cur.find((p) => p.freq === 4000)?.db ?? 0;
-  $('#eqnote').textContent = k4 < 0.5 ? '4 kHz 쪽은 거의 그대로예요' : `4 kHz 소리가 ${k4.toFixed(1)} dB 작게 들려요`;
-  $('#isoHint').textContent = `평소 크기 ${Math.round(lex)} dB 기준`;
-  $('#isoTbl').innerHTML = `<tr><th>높이</th>${ref.map((p) => `<th>${freqLabel(p.freq)}</th>`).join('')}</tr>
-    <tr><td>평소 크기로</td>${ref.map((p) => `<td>${p.db.toFixed(1)}</td>`).join('')}</tr>
-    <tr class="mine"><td>${futVol === 0 ? '고른 조건' : volChip(futVol)}</td>${cur.map((p) => `<td>${p.db.toFixed(1)}</td>`).join('')}</tr>`;
+  $('#eqnote').textContent = k4 < 0.5 ? t('fut.k4same') : t('fut.k4', { d: k4.toFixed(1) });
+  $('#isoHint').textContent = t('fut.basis', { n: Math.round(lex) });
+  $('#isoTbl').innerHTML = `<tr><th>${t('fut.pitch')}</th>${ref.map((p) => `<th>${freqLabel(p.freq)}</th>`).join('')}</tr>
+    <tr><td>${t('fut.atUsual')}</td>${ref.map((p) => `<td>${p.db.toFixed(1)}</td>`).join('')}</tr>
+    <tr class="mine"><td>${futVol === 0 ? t('fut.chosen') : volChip(futVol)}</td>${cur.map((p) => `<td>${p.db.toFixed(1)}</td>`).join('')}</tr>`;
 }
 
 /* ---------------- 리포트 ---------------- */
-const BLOCKS: [number, number, string][] = [[0, 5, '새벽'], [5, 9, '아침'], [9, 12, '오전'], [12, 17, '오후'], [17, 21, '저녁'], [21, 24, '밤']];
-const dayName = (g: AppState['gauge'], i: number) => (i === 6 ? '오늘' : i === 5 ? '어제' : `${g.days[i]?.dow ?? ''}요일`);
+const BLOCKS: [number, number, string][] = [[0, 5, 'blk.dawn'], [5, 9, 'blk.morning'], [9, 12, 'blk.am'], [12, 17, 'blk.pm'], [17, 21, 'blk.eve'], [21, 24, 'blk.night']];
+const dayName = (g: AppState['gauge'], i: number) => (i === 6 ? t('day.today') : i === 5 ? t('day.yesterday') : dowLong(g.days[i]?.dow ?? ''));
 
 /** 한 주를 한 문장으로 */
 function quoteSentence(g: AppState['gauge']): string {
   const total = g.days.reduce((a, d) => a + d.listenSec, 0);
-  if (total < 120) return '조용한 한 주였어요. 귀도 푹 쉬었을 거예요.';
+  if (total < 120) return t('q.quiet');
   let best = { v: -1, day: 0, block: '' };
   g.heat.forEach((hours, di) => BLOCKS.forEach(([a, b, name]) => {
     const v = hours.slice(a, b).reduce((x, y) => x + y, 0);
     if (v > best.v) best = { v, day: di, block: name };
   }));
-  const busy = `${dayName(g, best.day)} ${best.block}`;
+  const busy = t('q.busy', { day: dayName(g, best.day), block: t(best.block) });
   const app = g.apps.find((a) => a.label !== '그 밖의 앱')?.label;
   const vt = g.volumeTrend;
-  if (vt.length >= 3 && vt[vt.length - 1].avg - vt[0].avg >= 5) return `볼륨이 조금씩 올라가고 있어요. ${busy}엔 한 번 쉬어 가요.`;
-  if (g.safeEarPct >= 80) return `${busy}, 귀가 가장 바빴어요. 이번 주는 조금 쉬어 가요.`;
-  return app ? `이번 주 귀가 가장 바빴던 때는 ${busy}, 주인공은 ${app}.` : `이번 주 귀가 가장 바빴던 때는 ${busy}.`;
+  if (vt.length >= 3 && vt[vt.length - 1].avg - vt[0].avg >= 5) return t('q.volUp', { busy });
+  if (g.safeEarPct >= 80) return t('q.high', { busy });
+  return app ? t('q.app', { busy, app: trData(app) }) : t('q.plain', { busy });
 }
 
 let heatView: 'week' | 'day' = 'day';
@@ -578,41 +589,44 @@ $('#dayPrev').onclick = () => { dayIdx = Math.max(0, dayIdx - 1); rerenderReport
 $('#dayNext').onclick = () => { dayIdx = Math.min(6, dayIdx + 1); rerenderReport(); };
 const durTx = (sec: number) => {
   const m = Math.round(sec / 60);
-  return m < 1 ? '안 들었어요' : m < 60 ? `${m}분 들었어요` : `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''} 들었어요`;
+  if (m < 1) return t('rep.none');
+  const tx = m < 60 ? t('u.minN', { n: m }) : m % 60 ? t('u.hm', { h: Math.floor(m / 60), m: m % 60 }) : t('u.hourN', { n: m / 60 });
+  return t('rep.listened', { t: tx });
 };
 
 function renderReport(s: AppState) {
   const g = s.gauge;
-  if (changed('quote', [g.days, g.apps[0]?.label, g.volumeTrend.length, Math.round(g.safeEarPct / 10)])) {
+  if (changed('quote', [g.days, g.apps[0]?.label, g.volumeTrend.length, Math.round(g.safeEarPct / 10), lang()])) {
     $('#quoteTx').textContent = quoteSentence(g);
-    $('#quoteBy').textContent = g.days.length ? `${g.days[0].date} – ${g.days[6].date}, 나의 귀` : '';
+    $('#quoteBy').textContent = g.days.length ? t('q.by', { a: g.days[0].date, b: g.days[6].date }) : '';
   }
-  if (changed('heat', [g.heat, g.days, heatView, dayIdx])) {
+  if (changed('heat', [g.heat, g.days, heatView, dayIdx, lang()])) {
     $$<HTMLElement>('#heatSeg button').forEach((b) => b.classList.toggle('on', b.dataset.hv === heatView));
     $('#heatWeek').hidden = heatView !== 'week';
     $('#heatDay').hidden = heatView !== 'day';
-    if (heatView === 'week') $('#heat').innerHTML = heatWeekHtml(g.heat, g.days.map((d, i) => ({ top: i === 6 ? '오늘' : d.dow, sub: d.date })));
+    if (heatView === 'week') $('#heat').innerHTML = heatWeekHtml(g.heat, g.days.map((d, i) => ({ top: i === 6 ? t('day.today') : dowShort(d.dow), sub: d.date })));
     else {
       const d = g.days[dayIdx];
-      $('#dayTitle').textContent = d ? `${d.date} ${dayName(g, dayIdx) === '오늘' || dayName(g, dayIdx) === '어제' ? dayName(g, dayIdx) : d.dow + '요일'}` : '–';
+      $('#dayTitle').textContent = d ? `${d.date} ${dayName(g, dayIdx)}` : '–';
       $('#daySub').textContent = d ? durTx(d.listenSec) : '';
       ($('#dayPrev') as HTMLButtonElement).disabled = dayIdx === 0;
       ($('#dayNext') as HTMLButtonElement).disabled = dayIdx === 6;
       $('#dayBars').innerHTML = dayBarsSvg(g.heat[dayIdx] ?? new Array(24).fill(0), Math.max(0, ...g.heat.flat()));
     }
   }
-  if (changed('apps', g.apps)) {
+  if (changed('apps', [g.apps, lang()])) {
     const COL = ['var(--hot)', 'var(--amber)', 'var(--teal)', 'var(--blue)'];
     $('#stack').innerHTML = g.apps.length ? g.apps.map((c, i) => `<div style="width:${c.pct}%;background:${COL[i % 4]}"></div>`).join('') : '';
     $('#stackLg').innerHTML = g.apps.length
-      ? g.apps.map((c, i) => `<span><i style="background:${COL[i % 4]}"></i>${esc(c.label)} ${Math.round(c.pct)}%</span>`).join('')
-      : `<span>아직 기록이 없어요</span>`;
+      ? g.apps.map((c, i) => `<span><i style="background:${COL[i % 4]}"></i>${esc(trData(c.label))} ${Math.round(c.pct)}%</span>`).join('')
+      : `<span>${t('rep.noRec')}</span>`;
   }
-  if (changed('vol', g.volumeTrend)) {
+  if (changed('vol', [g.volumeTrend, lang()])) {
     $('#vol').innerHTML = volSvg(g.volumeTrend);
     const vt = g.volumeTrend;
     const diff = vt.length >= 2 ? Math.round(vt[vt.length - 1].avg - vt[0].avg) : 0;
-    $('#volTx').textContent = vt.length < 2 ? '' : diff >= 3 ? `${vt[0].day}보다 ${diff}%p 올랐어요` : diff <= -3 ? `${vt[0].day}보다 ${-diff}%p 내렸어요` : '거의 그대로예요';
+    const d0 = trData(vt[0]?.day ?? '');
+    $('#volTx').textContent = vt.length < 2 ? '' : diff >= 3 ? t('rep.volUp', { d: d0, n: diff }) : diff <= -3 ? t('rep.volDown', { d: d0, n: -diff }) : t('rep.volSame');
   }
   if (!mapStarted) {
     mapStarted = true;
@@ -630,20 +644,20 @@ function loadMap() {
   try { localStorage.setItem('safeear.mapRegion', regionIn.value.trim()); } catch { /* */ }
   const box = $('#mapBox');
   if (api.env !== 'electron') {
-    box.innerHTML = mapPreviewSvg() + `<span class="mapchip">앱에서는 네이버 지도가 열려요</span>`;
+    box.innerHTML = mapPreviewSvg() + `<span class="mapchip">${t('map.preview')}</span>`;
     return;
   }
   const src = `https://m.map.naver.com/search2/search.naver?query=${encodeURIComponent(mapQuery())}`;
   const wv = box.querySelector('webview') as (HTMLElement & { loadURL(u: string): Promise<void> }) | null;
   if (wv) { void wv.loadURL(src).catch(() => undefined); return; }
   box.classList.remove('loaded', 'failed');
-  box.innerHTML = `<webview partition="persist:naver-map" useragent="${MOBILE_UA}" src="${src}"></webview><span class="mapchip wait">지도 불러오는 중</span>`;
+  box.innerHTML = `<webview partition="persist:naver-map" useragent="${MOBILE_UA}" src="${src}"></webview><span class="mapchip wait">${t('map.loading')}</span>`;
   const el = box.querySelector('webview')!;
   el.addEventListener('did-finish-load', () => box.classList.add('loaded'));
   el.addEventListener('did-fail-load', (e) => {
     if ((e as unknown as { isMainFrame?: boolean }).isMainFrame === false) return;
     box.classList.add('failed');
-    box.innerHTML = mapPreviewSvg() + `<span class="mapchip">지도를 불러오지 못했어요. 아래 버튼으로 열어 보세요</span>`;
+    box.innerHTML = mapPreviewSvg() + `<span class="mapchip">${t('map.fail')}</span>`;
   });
 }
 $('#mapGo').onclick = loadMap;
@@ -667,7 +681,7 @@ function renderProfile(s: AppState, force = false) {
   const PERSON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
   if (u) $('#avBtn').textContent = initial(u.name); else $('#avBtn').innerHTML = PERSON;
   $('#pAv').textContent = u ? initial(u.name) : '?';
-  $('#pHead').textContent = u ? u.name : '로그인하지 않음';
+  $('#pHead').textContent = u ? u.name : t('p.guest');
   $('#pMail').textContent = u ? `${u.email ?? ''}${u.provider === 'google' ? ' · Google' : ''}` : '';
   $('#pLoginCard').hidden = !!u;
   $('#pNameField').hidden = !u;
@@ -684,36 +698,37 @@ function renderProfile(s: AppState, force = false) {
     ($('#pMode') as HTMLSelectElement).value = String(s.gauge.mode);
     ($('#pMode') as HTMLSelectElement).disabled = st.ageBand === '14-17' || !st.ageBand;
   }
-  if (force || changed('outs', [st.outputs, s.live.output.id, st.defaultRefSplDb])) renderOutputs(s);
+  ($('#pLang') as HTMLSelectElement).value = st.lang ?? 'auto';
+  if (force || changed('outs', [st.outputs, s.live.output.id, st.defaultRefSplDb, lang()])) renderOutputs(s);
 }
 function renderOutputs(s: AppState) {
   const outs = Object.entries(s.settings.outputs).sort((a, b) => b[1].lastSeen - a[1].lastSeen);
   const box = $('#outList');
-  if (!outs.length) { box.innerHTML = `<div class="empty">없음</div>`; return; }
-  const ff = (n: number | null) => (n === 3 || n === 5 || n === 6 ? '이어폰' : n === 1 || n === 2 || n === 8 || n === 9 ? '스피커' : '미확인');
+  if (!outs.length) { box.innerHTML = `<div class="empty">${t('c.none')}</div>`; return; }
+  const ff = (n: number | null) => t(n === 3 || n === 5 || n === 6 ? 'out.hp' : n === 1 || n === 2 || n === 8 || n === 9 ? 'p.speaker' : 'out.unknown');
   box.innerHTML = outs.map(([id, o]) => `<div class="outcard" data-out="${esc(id)}">
-    <div class="n">${esc(o.name)}${id === s.live.output.id ? ' · 사용 중' : ''}</div>
+    <div class="n">${esc(o.name)}${id === s.live.output.id ? t('p.inUse') : ''}</div>
     <div class="inline">
-      <select data-k="type"><option value="">자동 (${ff(o.formFactor)})</option><option value="headphones"${o.type === 'headphones' ? ' selected' : ''}>이어폰·헤드폰</option><option value="speaker"${o.type === 'speaker' ? ' selected' : ''}>스피커</option></select>
-      <input data-k="ref" type="number" min="70" max="140" step="1" placeholder="${s.settings.defaultRefSplDb}" value="${o.refSplDb ?? ''}" title="볼륨 100%에서 0 dBFS가 내는 dBA (교정값)">
-      <span>dBA</span>
+      <select data-k="type"><option value="">${t('p.auto', { x: ff(o.formFactor) })}</option><option value="headphones"${o.type === 'headphones' ? ' selected' : ''}>${t('p.hpFull')}</option><option value="speaker"${o.type === 'speaker' ? ' selected' : ''}>${t('p.speaker')}</option></select>
+      <input data-k="ref" type="number" min="70" max="140" step="1" placeholder="${s.settings.defaultRefSplDb}" value="${o.refSplDb ?? ''}" title="${t('p.maxDbTip')}" aria-label="${t('p.maxDb')}">
+      <span title="${t('p.maxDbTip')}">${t('p.maxDb')}</span>
     </div></div>`).join('');
   box.querySelectorAll<HTMLElement>('.outcard').forEach((card) => {
     const id = card.dataset.out!;
     (card.querySelector('[data-k=type]') as HTMLSelectElement).onchange = (e) => {
       const v = (e.target as HTMLSelectElement).value as OutputType | '';
-      void call(api.setOutput(id, { type: v || undefined }), '출력 장치 종류를 바꿨어요');
+      void call(api.setOutput(id, { type: v || undefined }), t('p.typeChanged'));
     };
     (card.querySelector('[data-k=ref]') as HTMLInputElement).onchange = (e) => {
       const raw = (e.target as HTMLInputElement).value;
-      void call(api.setOutput(id, { refSplDb: raw ? Number(raw) : undefined }), '교정값을 바꿨어요');
+      void call(api.setOutput(id, { refSplDb: raw ? Number(raw) : undefined }), t('p.maxChanged'));
     };
   });
 }
 async function loadDevices() {
   const list = $('#devList');
   if (!S?.session.signedIn) {
-    list.innerHTML = `<div class="empty">로그인 필요</div>`;
+    list.innerHTML = `<div class="empty">${t('p.needLogin')}</div>`;
     return;
   }
   list.innerHTML = `<div class="empty">…</div>`;
@@ -722,8 +737,8 @@ async function loadDevices() {
   const ICON_DEV = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';
   const PHONE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>';
   list.innerHTML = r.data.length
-    ? r.data.map((d) => `<div class="row"><div class="lft"><div class="devic">${d.platform === 'windows' || d.platform === 'mac' ? ICON_DEV : PHONE}</div><div><div class="n">${esc(d.name)}</div><div class="v">${d.last_seen_at ? new Date(d.last_seen_at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) : ''}</div></div></div></div>`).join('')
-    : `<div class="empty">없음</div>`;
+    ? r.data.map((d) => `<div class="row"><div class="lft"><div class="devic">${d.platform === 'windows' || d.platform === 'mac' ? ICON_DEV : PHONE}</div><div><div class="n">${esc(d.name)}</div><div class="v">${d.last_seen_at ? new Date(d.last_seen_at).toLocaleDateString(document.documentElement.lang, { month: 'numeric', day: 'numeric' }) : ''}</div></div></div></div>`).join('')
+    : `<div class="empty">${t('c.none')}</div>`;
 }
 function openProfile(scrollTo?: string) {
   if (!S) return;
@@ -745,8 +760,8 @@ $('#pSave').onclick = async () => {
   const name = ($('#pName') as HTMLInputElement).value.trim();
   const ageBand = (($('#pAge') as HTMLSelectElement).value || null) as AgeBand | null;
   const mode = Number(($('#pMode') as HTMLSelectElement).value) as HearingMode;
-  if (S?.session.signedIn && !name) { notify({ type: 'warn', title: '이름을 입력해 주세요' }); return; }
-  await call(api.updateProfile({ ...(S?.session.signedIn ? { name } : {}), ageBand, mode }), '저장했어요');
+  if (S?.session.signedIn && !name) { notify({ type: 'warn', title: t('p.needName') }); return; }
+  await call(api.updateProfile({ ...(S?.session.signedIn ? { name } : {}), ageBand, mode }), t('c.saved'));
 };
 $$<HTMLElement>('[data-set]').forEach((b) => (b.onclick = () => {
   const k = b.dataset.set as keyof Settings;
@@ -760,20 +775,21 @@ $$<HTMLElement>('[data-notify]').forEach((b) => (b.onclick = () => {
 $('#swMeasure').onclick = () => void api.setPaused(!S?.settings.paused ? true : false);
 $$<HTMLElement>('#themeSeg button').forEach((b) => (b.onclick = () => void call(api.setSettings({ theme: b.dataset.themeSet as Settings['theme'] }))));
 $$<HTMLElement>('#accents button').forEach((b) => (b.onclick = () => void call(api.setSettings({ accent: b.dataset.accent as Settings['accent'] }))));
+($('#pLang') as HTMLSelectElement).onchange = (e) => void call(api.setSettings({ lang: (e.target as HTMLSelectElement).value as LangSetting }));
 $('#exportBtn').onclick = async () => {
   const r = await api.exportData();
-  if (r.ok && r.data) notify({ title: '내보냈어요', desc: r.data });
+  if (r.ok && r.data) notify({ title: t('p.exported'), desc: r.data });
   else if (!r.ok) notify({ type: 'warn', title: r.error });
 };
-$('#clearBtn').onclick = () => void call(api.clearLocalData(), '이 PC 기록을 지웠어요');
+$('#clearBtn').onclick = () => void call(api.clearLocalData(), t('p.cleared'));
 $('#logout').onclick = async () => {
   lab.stop();
-  await call(api.signOut(), '로그아웃했어요');
+  await call(api.signOut(), t('p.loggedOut'));
   $('#profile').hidden = true;
 };
 $('#deleteAcc').onclick = async () => {
   const r = await api.deleteAccount();
-  if (r.ok) { $('#profile').hidden = true; notify({ title: '탈퇴했어요' }); }
+  if (r.ok) { $('#profile').hidden = true; notify({ title: t('p.deleted') }); }
   else if (r.error !== '취소했어요.') notify({ type: 'warn', title: r.error });
 };
 $('#pauseBtn').onclick = () => void api.setPaused(!S?.settings.paused);
@@ -806,31 +822,31 @@ function busy(btn: HTMLElement, on: boolean, text?: string) {
 $('#googleBtn').onclick = async () => {
   const tx = $('#googleTx');
   busy($('#googleBtn'), true);
-  tx.textContent = '브라우저에서 로그인을 마쳐 주세요…';
+  tx.textContent = t('a.googleWait');
   $('#lErr').textContent = '';
   const r = await api.signInWithGoogle();
   busy($('#googleBtn'), false);
-  tx.textContent = 'Google로 계속하기';
+  tx.textContent = t('a.google');
   if (!r.ok) ($('#fLogin').hidden ? $('#sErr') : $('#lErr')).textContent = r.error;
 };
 $('#fLogin').addEventListener('submit', async (e) => {
   e.preventDefault();
   const m = ($('#lEmail') as HTMLInputElement).value.trim(), p = ($('#lPw') as HTMLInputElement).value;
   $('#lOk').textContent = '';
-  if (!mailOk(m)) { $('#lErr').textContent = '이메일 주소를 다시 확인해 주세요.'; return; }
-  if (!p) { $('#lErr').textContent = '비밀번호를 입력해 주세요.'; return; }
-  busy($('#lBtn'), true, '로그인 중…');
+  if (!mailOk(m)) { $('#lErr').textContent = t('a.badMail'); return; }
+  if (!p) { $('#lErr').textContent = t('a.noPw'); return; }
+  busy($('#lBtn'), true, t('a.loggingIn'));
   const r = await api.signIn({ email: m, password: p });
-  busy($('#lBtn'), false, '로그인');
+  busy($('#lBtn'), false, t('a.login'));
   if (!r.ok) { $('#lErr').textContent = r.error; return; }
   ($('#lPw') as HTMLInputElement).value = '';
 });
 $('#forgotBtn').onclick = async () => {
   const m = ($('#lEmail') as HTMLInputElement).value.trim();
-  if (!mailOk(m)) { $('#lErr').textContent = '위에 이메일을 입력한 뒤 눌러 주세요.'; return; }
+  if (!mailOk(m)) { $('#lErr').textContent = t('a.mailFirst'); return; }
   const r = await api.resetPassword(m);
   $('#lErr').textContent = r.ok ? '' : r.error;
-  $('#lOk').textContent = r.ok ? '재설정 메일을 보냈어요. 이 PC에서 메일의 링크를 누르면 새 비밀번호를 정할 수 있어요.' : '';
+  $('#lOk').textContent = r.ok ? t('a.resetSent') : '';
 };
 const reqBoxes = () => $$<HTMLInputElement>('#fSignup input[data-req]');
 function syncAgree() {
@@ -846,17 +862,17 @@ $('#fSignup').addEventListener('submit', async (e) => {
   e.preventDefault();
   const n = ($('#sName') as HTMLInputElement).value.trim(), m = ($('#sEmail') as HTMLInputElement).value.trim();
   const p = ($('#sPw') as HTMLInputElement).value, p2 = ($('#sPw2') as HTMLInputElement).value;
-  const err = !n ? '이름을 입력해 주세요.' : !mailOk(m) ? '이메일 주소를 다시 확인해 주세요.' : p.length < 8 ? '비밀번호는 8자 이상으로 해 주세요.' : p !== p2 ? '비밀번호가 서로 달라요.' : '';
+  const err = !n ? t('a.noName') : !mailOk(m) ? t('a.badMail') : p.length < 8 ? t('a.short') : p !== p2 ? t('a.mismatch') : '';
   $('#sErr').textContent = err;
   $('#sOk').textContent = '';
   if (err) return;
-  busy($('#sBtn'), true, '가입하는 중…');
+  busy($('#sBtn'), true, t('a.joining'));
   const r = await api.signUp({ name: n, email: m, password: p, marketing: ($('#agPush') as HTMLInputElement).checked });
-  busy($('#sBtn'), false, '가입하기');
+  busy($('#sBtn'), false, t('a.join'));
   if (!r.ok) { $('#sErr').textContent = r.error; return; }
   ($('#sPw') as HTMLInputElement).value = ($('#sPw2') as HTMLInputElement).value = '';
   if (r.data.needsConfirm) {
-    $('#sOk').textContent = `${m}로 인증 메일을 보냈어요. 이 PC에서 메일의 링크를 누르면 바로 로그인돼요.`;
+    $('#sOk').textContent = t('a.confirmSent', { m });
     ($('#lEmail') as HTMLInputElement).value = m;
   }
 });
@@ -867,11 +883,11 @@ $('#localBtn').onclick = async () => {
 $('#fRecovery').addEventListener('submit', async (e) => {
   e.preventDefault();
   const p = ($('#rPw') as HTMLInputElement).value, p2 = ($('#rPw2') as HTMLInputElement).value;
-  if (p.length < 8) { $('#rErr').textContent = '비밀번호는 8자 이상으로 해 주세요.'; return; }
-  if (p !== p2) { $('#rErr').textContent = '비밀번호가 서로 달라요.'; return; }
+  if (p.length < 8) { $('#rErr').textContent = t('a.short'); return; }
+  if (p !== p2) { $('#rErr').textContent = t('a.mismatch'); return; }
   const r = await api.updatePassword(p);
   $('#rErr').textContent = r.ok ? '' : r.error;
-  if (r.ok) notify({ title: '비밀번호를 바꿨어요' });
+  if (r.ok) notify({ title: t('r.done') });
 });
 
 /* ---------------- 사용법 소개 ---------------- */
@@ -932,7 +948,7 @@ document.addEventListener('visibilitychange', () => {
   if (splash.armed && S && canEnter(S)) splash.play();
 });
 const introLast = (s: AppState): IntroLast => (!s.session.signedIn ? 'B' : s.settings.syncEnabled ? 'A' : 'C');
-$('#introRow').onclick = () => { if (S) intro.open('replay', introLast(S)); };
+$('#introRow').onclick = $('#introRow2').onclick = () => { if (S) intro.open('replay', introLast(S)); };
 
 let wasSignedIn: boolean | null = null;
 let prevNeedAuth: boolean | null = null;
@@ -946,7 +962,7 @@ function renderAuth(s: AppState) {
   if (needAuth && $('#auth').hidden) showAuth('login');
   if (ss.signedIn && !$('#auth').hidden) $('#auth').hidden = true;
   if (!needAuth && !authForced && !$('#auth').hidden) $('#auth').hidden = true;
-  if (wasSignedIn === false && ss.signedIn) notify({ title: `${ss.user?.name ?? ''}님, 환영해요` });
+  if (wasSignedIn === false && ss.signedIn) notify({ title: t('a.welcome', { n: ss.user?.name ?? '' }) });
   wasSignedIn = ss.signedIn;
   // 가입·로그인을 마치거나 「로그인 없이 사용」을 고른 그 순간에만 (트레이로 조용히 켜질 때는 띄우지 않음)
   const justEntered = prevNeedAuth === true && !needAuth;
@@ -1002,13 +1018,15 @@ const PAUSE_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="curren
 const PLAY_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>';
 function render(s: AppState) {
   S = s;
+  if (setLang(s.settings.lang)) { relabel(); lastSig = {}; }
   applyState(s.gauge.safeEarPct);
   if (changed('avatar', s.session.user?.name ?? '')) renderAvatar(s);
   paintTheme(s.settings);
   renderAuth(s);
-  if (changed('pause', s.settings.paused)) {
+  if (changed('pause', [s.settings.paused, lang()])) {
     $('#pauseBtn').innerHTML = s.settings.paused ? PLAY_ICON : PAUSE_ICON;
-    $('#pauseBtn').title = s.settings.paused ? '측정 다시 시작' : '측정 일시정지';
+    $('#pauseBtn').title = t(s.settings.paused ? 'c.resume' : 'c.pause');
+    $('#pauseBtn').setAttribute('aria-label', $('#pauseBtn').title);
   }
   const tab = TABS[cur][0];
   if (tab === 'home') renderHome(s);

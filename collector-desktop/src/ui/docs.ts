@@ -9,7 +9,7 @@ const tip = (t: string) => `<div class="dtip"><b>알아 두세요</b><p>${t}</p>
 const ex = (t: string) => `<div class="dex">${t}</div>`;
 const src = (...t: string[]) => `<div class="dsrc">${t.map((x) => `<span>${x}</span>`).join('')}</div>`;
 
-export const DOCS: Record<string, [string, string]> = {
+export const DOCS_KO: Record<string, [string, string]> = {
   ring: ['이 숫자는 뭔가요?', `
 ${lead('일주일 동안 귀가 받아도 괜찮은 소리 양을 <b>100%</b>로 놓고, 지금까지 얼마나 썼는지예요.')}
 <h4>휴대폰 데이터처럼 생각하면 쉬워요</h4>
@@ -31,7 +31,7 @@ ${lead('<b>80%</b>에서 한 번, <b>100%</b>에서 한 번 알려 드려요.')}
 <h4>주의 (80%)</h4>
 <p>이번 주 권장량이 얼마 안 남았다는 뜻이에요. 볼륨을 조금 낮추거나 쉬는 시간을 끼워 넣어 보세요.</p>
 <h4>한도 (100%)</h4>
-<p>이번 주 권장량을 다 썼어요. 프로필에서 「100% 경고를 안 보면 볼륨 낮추기」를 켜 두면, 알림을 10분 동안 안 볼 때 PC 볼륨을 자동으로 낮춰요.</p>
+<p>이번 주 권장량을 다 썼어요. 설정에서 「권장량을 다 썼다는 알림을 10분 동안 안 누르면 볼륨 낮추기」를 켜 두면, 볼륨을 자동으로 낮춰요.</p>
 ${src('ITU-T H.870 경고 기준')}`],
 
   kurtosis: ['소리 뾰족함이 뭐예요?', `
@@ -144,9 +144,16 @@ ${ex('하루 3시간을 들어도 <b>180줄</b> 정도예요. 내 기록은 나�
 <h4>2. 쓰는 곳</h4><ul class="dlist"><li>로그인</li><li>여러 기기 기록을 한 사람 기준으로 합쳐 계산</li><li>알림</li></ul>
 <h4>3. 청취 기록은 민감할 수 있어요</h4><p>건강과 관련된 정보로 볼 수 있어서 따로 동의를 받아요. 다른 사람과 비교하는 데 쓰지 않아요.</p>
 <h4>4. 소리와 화면</h4><p>소리를 녹음·저장·전송하지 않아요. 기기 안에서 1초마다 숫자로 바꾼 뒤 바로 버려요. 시스템 소리 캡처 방식 때문에 화면 통로가 함께 열리지만, 받자마자 닫고 쓰지 않아요.</p>
-<h4>5. 보관과 삭제</h4><p>탈퇴하면 서버의 계정과 기록을 바로 지워요. 프로필에서 내 기록을 내보내거나 이 PC 기록을 지울 수 있어요.</p>
+<h4>5. 보관과 삭제</h4><p>탈퇴하면 서버의 계정과 기록을 바로 지워요. 설정에서 내 기록을 파일로 저장하거나 이 기기 기록을 지울 수 있어요.</p>
 <h4>6. 맡기는 곳과 서버 위치</h4><p>계정과 동기화에 Supabase를 써요. 서버 지역: [팀이 정한 뒤 기입 — 서울 권장, 해외면 국외 이전 고지 필요]</p>
 <h4>7. 만 14세 미만</h4><p>가입할 수 없어요.</p>
 <h4>8. 내 권리</h4><p>언제든 내 정보를 보고, 고치고, 지워 달라고 할 수 있어요.</p>
 <h4>9. 문의</h4><p>safeear@example.com</p>`],
 };
+
+import { DOCS_EN, DOCS_JA, DOCS_ZH } from './docs-i18n';
+const BY_LANG: Record<string, Record<string, [string, string]>> = { ko: DOCS_KO, en: DOCS_EN, ja: DOCS_JA, zh: DOCS_ZH };
+/** 고른 언어의 설명. 아직 번역이 없으면 한국어 */
+export function getDoc(k: string, lang: string): [string, string] | undefined {
+  return BY_LANG[lang]?.[k] ?? DOCS_KO[k];
+}

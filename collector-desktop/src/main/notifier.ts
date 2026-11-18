@@ -89,7 +89,7 @@ export class Notifier {
         const cur = this.volume.state.scalar;
         if (cur == null || cur < 0.05) return;
         this.volume.setVolume(cur * 0.7);
-        this.show('볼륨을 30% 낮췄어요', '100% 경고를 10분 동안 확인하지 않아서 설정대로 낮췄어요.', 'home');
+        this.show('볼륨을 30% 낮췄어요', '권장량을 다 썼다는 알림을 10분 동안 누르지 않아서 설정대로 낮췄어요.', 'home');
       }, 10 * 60_000);
     }
   }

@@ -3,6 +3,7 @@
    - 처음: 회원가입·로그인을 마치거나 「로그인 없이 사용」을 처음 고른 직후 한 번
    - 다시 보기: 프로필 · 설정 → 앱 정보 → 소개 보기 (마지막 버튼이 「닫기」) */
 
+import { t } from './i18n';
 import { flyRing, reduceMotion, ringSvg, type RingMorphHooks } from './morph';
 
 /** 휴대폰·태블릿 앱이 나오면 true로. 그 전에는 다른 기기를 "PC"로만 말한다 (기획안 3장 7 출시 조건). */
@@ -26,28 +27,28 @@ const art2 = `<div class="a2">
   <div class="nums"><span style="--d:1.9s">62</span><span style="--d:2.02s">0.8</span><span style="--d:2.14s">14</span></div>
 </div>`;
 
-const art3 = `<div class="a3">${ringSvg()}<div class="c"><b>30</b><small>%</small></div></div><div class="a3s">여유로워요</div>`;
+const art3 = () => `<div class="a3">${ringSvg()}<div class="c"><b>30</b><small>%</small></div></div><div class="a3s">${t('st.calm')}</div>`;
 
 const BANDS = [34, 46, 58, 66, 72, 70, 64, 80, 94, 86, 52, 38];
 const HIGH = new Set([7, 8, 9]);
-const art4 = `<div class="a4">
+const art4 = () => `<div class="a4">
   <div class="bars">${BANDS.map((h, i) => `<i class="${HIGH.has(i) ? 'hi' : ''}" style="--h:${h}%;--d:${(0.15 + i * 0.07).toFixed(2)}s"></i>`).join('')}</div>
-  <div class="ax"><span>낮은 소리</span><span>높은 소리</span></div>
+  <div class="ax"><span>${t('in.low')}</span><span>${t('in.high')}</span></div>
 </div>`;
 
 const CLOCK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>';
-const art5 = `<div class="a5">
+const art5 = () => `<div class="a5">
   <svg viewBox="0 0 280 160">
     <rect class="rest" x="150" y="10" width="122" height="140" rx="14"/>
     <path class="p1" pathLength="100" d="M8 138 C 60 130 112 86 150 40"/>
     <path class="p2" pathLength="100" d="M150 40 C 178 72 220 104 272 116"/>
   </svg>
-  <div class="tm">${CLOCK}15분</div>
+  <div class="tm">${CLOCK}${t('u.minN', { n: 15 })}</div>
 </div>`;
 
 const PLAY = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>';
-const art6 = `<div class="a6">
-  <p><span class="nb n1">10</span>년 뒤, 평소보다 <span class="nb n2">5</span>dB 크게 들었을 때</p>
+const art6 = () => `<div class="a6">
+  <p>${t('in.art6', { a: '<span class="nb n1">10</span>', b: '<span class="nb n2">5</span>' })}</p>
   <div class="pl">${PLAY}</div>
 </div>`;
 
@@ -73,21 +74,18 @@ const art7 = () => {
 function pages(last: IntroLast): Page[] {
   const mac = document.documentElement.dataset.os === 'mac';
   const me = mac ? 'Mac' : 'PC';
-  const pc = mac ? '다른 컴퓨터' : '다른 PC';
-  const other = MOBILE_READY ? `${pc}와 휴대폰·태블릿` : pc;
-  const p7: Record<IntroLast, [string, string]> = {
-    A: ['기록이 한곳에 *모여요*', `${other} 기록도 이 계정에 모여요. 리포트에서 한 주를 돌아보세요.`],
-    B: ['나중에 함께 모아도 *돼요*', `지금은 이 ${me}에서만 기록해요. 원할 때 설정에서 로그인하면 다른 기기도 합칠 수 있어요.`],
-    C: ['동기화를 켜면 *모여요*', `설정에서 동기화를 켜면 ${other} 기록도 이 계정에 모여요. 리포트에서 한 주를 돌아보세요.`],
-  };
+  // 휴대폰 앱이 나오면(MOBILE_READY) 사전에 '휴대폰·태블릿' 문구를 더한다
+  const other = t(mac ? 'in.otherMac' : 'in.otherWin');
+  const v = { me, other, tray: t(mac ? 'in.menubar' : 'in.tray') };
+  void MOBILE_READY;
   return [
-    { color: 'mint', art: `<div class="a1">${ringSvg()}</div>`, title: '귀에도 소리가 *쌓여요*', body: 'SafeEar는 이어폰·헤드폰으로 들은 소리가 얼마나 쌓였는지 보여 줘요.' },
-    { color: 'sky', art: art2, title: '녹음은 *하지 않아요*', body: `${me} 소리를 자동으로 살펴봐요. 창을 닫아도 ${mac ? '메뉴 막대' : '알림 영역'}에서 이어지고, 숫자만 남겨요.` },
-    { color: 'mint', art: art3, title: '오늘은 링 하나만 *보세요*', body: '최근 일주일 권장량 중 쓴 양을 %로 보여 줘요. 색이 짙으면 볼륨을 낮추거나 잠시 쉬어 주세요.' },
-    { color: 'mint', art: art4, title: '소리의 높이도 *보여요*', body: '음역 탭에서 많이 들은 소리의 높이를 볼 수 있어요. 특히 높은 소리는 따로 보여 줘요.' },
-    { color: 'aqua', art: art5, title: '쉬는 시간도 *계산해요*', body: '쉬는 시간도 계산에 들어가요. 회복 탭에서 시간별 변화를 보고 타이머를 켜 보세요.' },
-    { color: 'dusk', art: art6, title: '미래의 소리를 *들어봐요*', body: '숫자를 눌러 기간과 볼륨을 바꿔 보세요. 지금 습관이 이어졌을 때의 소리를 들어봐요.' },
-    { color: 'mint', art: art7(), title: p7[last][0], body: p7[last][1] },
+    { color: 'mint', art: `<div class="a1">${ringSvg()}</div>`, title: t('in.t1'), body: t('in.b1') },
+    { color: 'sky', art: art2, title: t('in.t2'), body: t('in.b2', v) },
+    { color: 'mint', art: art3(), title: t('in.t3'), body: t('in.b3') },
+    { color: 'mint', art: art4(), title: t('in.t4'), body: t('in.b4') },
+    { color: 'aqua', art: art5(), title: t('in.t5'), body: t('in.b5') },
+    { color: 'dusk', art: art6(), title: t('in.t6'), body: t('in.b6') },
+    { color: 'mint', art: art7(), title: t('in.t' + last), body: t('in.b' + last, v) },
   ];
 }
 
@@ -95,10 +93,10 @@ const em = (t: string) => t.replace(/\*([^*]+)\*/, '<em>$1</em>');
 
 /* ---------- 3장: 링이 단계별로 바뀜 ---------- */
 const STEPS: [number, string, string][] = [
-  [30, 'mint', '여유로워요'],
-  [60, 'sun', '조금 지쳤어요'],
-  [85, 'tang', '많이 지쳤어요'],
-  [100, 'coral', '쉬어야 해요'],
+  [30, 'mint', 'st.calm'],
+  [60, 'sun', 'st.tired'],
+  [85, 'tang', 'st.warn'],
+  [100, 'coral', 'st.over'],
 ];
 
 export interface Intro {
@@ -112,15 +110,15 @@ export interface IntroHooks extends RingMorphHooks {
 
 export function createIntro(root: HTMLElement, hooks: IntroHooks): Intro {
   root.innerHTML = `
-    <div class="itop"><button class="iskip" id="iSkip">건너뛰기</button></div>
+    <div class="itop"><button class="iskip" id="iSkip">${t('in.skip')}</button></div>
     <div class="ivp" id="iVp"><div class="itrack" id="iTrack"></div></div>
     <div class="ibot">
       <div class="inav">
-        <button class="iarr" id="iPrev" aria-label="이전 장"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="iarr" id="iPrev" aria-label="${t('in.prev')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
         <div class="idots" id="iDots"></div>
-        <button class="iarr" id="iNext" aria-label="다음 장"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button class="iarr" id="iNext" aria-label="${t('in.nextPage')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
-      <button class="btn wide blue" id="iGo">다음</button>
+      <button class="btn wide blue" id="iGo">${t('in.next')}</button>
     </div>
     <div class="sr" aria-live="polite" id="iLive"></div>`;
   const q = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
@@ -147,7 +145,7 @@ export function createIntro(root: HTMLElement, hooks: IntroHooks): Intro {
       box.style.setProperty('--rc', `var(--${c})`);
       lab.style.setProperty('--rc', `var(--${c}-t)`);
       num.textContent = String(v);
-      lab.textContent = w;
+      lab.textContent = t(w);
     };
     const loop = (k: number) => {
       set(k);
@@ -179,8 +177,8 @@ export function createIntro(root: HTMLElement, hooks: IntroHooks): Intro {
     prev.disabled = idx === 0;
     next.disabled = lastPage;
     skip.style.visibility = lastPage ? 'hidden' : '';
-    goBtn.textContent = lastPage ? (mode === 'first' ? '시작하기' : '닫기') : '다음';
-    live.textContent = `${count}장 중 ${idx + 1}장`;
+    goBtn.textContent = t(lastPage ? (mode === 'first' ? 'in.start' : 'in.close') : 'in.next');
+    live.textContent = t('in.of', { n: count, i: idx + 1 });
   }
 
   let leaving = false;
@@ -254,16 +252,20 @@ export function createIntro(root: HTMLElement, hooks: IntroHooks): Intro {
     open(m, last) {
       mode = m;
       returnFocus = document.activeElement as HTMLElement | null;
+      q('#iSkip').textContent = t('in.skip');
+      q('#iPrev').setAttribute('aria-label', t('in.prev'));
+      q('#iNext').setAttribute('aria-label', t('in.nextPage'));
+      root.setAttribute('aria-label', t('in.aria'));
       const ps = pages(last);
       count = ps.length;
       track.innerHTML = ps
-        .map((p, i) => `<section class="slide" data-c="${p.color}" style="--sc:var(--${p.color});--sc-t:var(--${p.color}-t)" aria-roledescription="slide" aria-label="${ps.length}장 중 ${i + 1}장">
+        .map((p, i) => `<section class="slide" data-c="${p.color}" style="--sc:var(--${p.color});--sc-t:var(--${p.color}-t)" aria-roledescription="slide" aria-label="${t('in.of', { n: ps.length, i: i + 1 })}">
           <div class="art" aria-hidden="true">${p.art}</div>
           <h2 class="ititle">${em(p.title)}</h2>
           <p class="ibody">${p.body}</p>
         </section>`)
         .join('');
-      dots.innerHTML = ps.map((_, i) => `<button aria-label="${i + 1}장으로"></button>`).join('');
+      dots.innerHTML = ps.map((_, i) => `<button aria-label="${t('in.goTo', { i: i + 1 })}"></button>`).join('');
       Array.from(dots.children).forEach((d, i) => ((d as HTMLElement).onclick = () => show(i)));
       root.hidden = false;
       show(0, false);
